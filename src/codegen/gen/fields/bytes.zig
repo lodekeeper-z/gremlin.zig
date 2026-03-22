@@ -59,7 +59,11 @@ fn formatStringLiteral(allocator: std.mem.Allocator, str: []const u8) ![]const u
             '"' => try result.appendSlice(allocator, "\\\""),
 
             // All other characters are converted to hex for consistent representation
-            else => try std.fmt.format(result.writer(allocator), "\\x{X:0>2}", .{c}),
+            else => {
+                    var hex_buf: [4]u8 = undefined;
+                    const hex = std.fmt.bufPrint(&hex_buf, "\\x{X:0>2}", .{c}) catch unreachable;
+                    try result.appendSlice(allocator, hex);
+                },
         }
     }
     try result.appendSlice(allocator, "\"");

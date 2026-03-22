@@ -24,7 +24,6 @@ const ProtoFile = gremlin_parser.ProtoFile;
 const paths = @import("gen/paths.zig");
 const FileOutput = @import("gen/output.zig").FileOutput;
 const ZigFile = @import("gen/file.zig").ZigFile;
-const well_known_types = @import("../parser/well_known_types.zig");
 
 /// GeneratorError enumerates possible errors that can occur during code generation
 pub const GeneratorError = error{
@@ -46,6 +45,7 @@ pub const GeneratorError = error{
 ///   - file: Source Protocol Buffer file
 ///   - proto_root: Root directory of proto files
 ///   - target_root: Root directory for generated Zig files
+///   - project_root: Root directory of the project
 ///
 /// Returns: Initialized ZigFile instance
 /// Error: PathResolutionError if paths cannot be resolved
@@ -55,15 +55,10 @@ fn createFile(
     file: *const ProtoFile,
     proto_root: []const u8,
     target_root: []const u8,
+    project_root: []const u8,
 ) !ZigFile {
-    const file_path = file.path.?;
-
-    // For well-known types, the path is already relative (e.g., "google/protobuf/any.proto")
-    // For regular files, compute relative path from proto_root
-    const rel_to_proto = if (well_known_types.isWellKnownImport(file_path))
-        try allocator.dupe(u8, file_path)
-    else
-        try std.fs.path.relativePosix(allocator, proto_root, file_path);
+    // Get path relative to proto root
+    const rel_to_proto = try std.fs.path.relativePosix(allocator, "/", proto_root, file.path.?);
     defer allocator.free(rel_to_proto);
 
     // Generate output path
@@ -77,6 +72,7 @@ fn createFile(
         file,
         proto_root,
         target_root,
+        project_root,
     ) catch |err| {
         return switch (err) {
             error.OutOfMemory => err,
@@ -93,7 +89,7 @@ fn createFile(
 ///   - allocator: Memory allocator for all operations
 ///   - proto_root: Root directory containing proto files
 ///   - target_root: Root directory for generated Zig files
-///   - ignore_masks: Optional list of glob patterns to ignore
+///   - project_root: Root directory of the project
 ///
 /// Error: GeneratorError variants for different failure modes
 ///        OutOfMemory if allocation fails
@@ -101,9 +97,11 @@ pub fn generateProtobuf(
     allocator: std.mem.Allocator,
     proto_root: []const u8,
     target_root: []const u8,
-    ignore_masks: ?[]const []const u8,
+    project_root: []const u8,
+    io: std.Io,
 ) !void {
-    var parsed = try gremlin_parser.parse(allocator, proto_root, ignore_masks);
+    // Parse all proto files
+    var parsed = try gremlin_parser.parse(allocator, proto_root, io);
     defer parsed.deinit();
 
     // Create ZigFile instances
@@ -122,6 +120,7 @@ pub fn generateProtobuf(
             file,
             proto_root,
             target_root,
+            project_root,
         ));
     }
 
@@ -129,7 +128,7 @@ pub fn generateProtobuf(
     try resolveReferences(&files);
 
     // Generate code for each file
-    try generateCode(allocator, &files);
+    try generateCode(allocator, &files, io);
 }
 
 /// Resolves cross-file references between all generated files.
@@ -153,10 +152,10 @@ fn resolveReferences(files: *std.ArrayList(ZigFile)) !void {
 /// Parameters:
 ///   - allocator: Memory allocator for file operations
 ///   - files: List of ZigFile instances to generate code for
-fn generateCode(allocator: std.mem.Allocator, files: *std.ArrayList(ZigFile)) !void {
+fn generateCode(allocator: std.mem.Allocator, files: *std.ArrayList(ZigFile), io: std.Io) !void {
     for (files.items) |*file| {
         var out_file = try FileOutput.init(allocator, file.out_path);
         try file.write(&out_file);
-        try out_file.close();
+        try out_file.close(io);
     }
 }

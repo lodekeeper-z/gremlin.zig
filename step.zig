@@ -22,13 +22,11 @@ const ProtoGenStep = @This();
 step: std.Build.Step,
 proto_sources: std.Build.LazyPath,
 gen_output: std.Build.LazyPath,
-ignore_masks: ?[]const []const u8,
 
 pub const ProtoGenConfig = struct {
     name: []const u8 = "protobuf",
     proto_sources: std.Build.LazyPath,
     target: std.Build.LazyPath,
-    ignore_masks: ?[]const []const u8 = null,
 };
 
 pub fn create(
@@ -45,7 +43,6 @@ pub fn create(
         }),
         .proto_sources = config.proto_sources,
         .gen_output = config.target,
-        .ignore_masks = config.ignore_masks,
     };
     return step;
 }
@@ -56,15 +53,14 @@ fn make(step: *std.Build.Step, _: std.Build.Step.MakeOptions) !void {
 
     const proto_path = try ps.proto_sources.getPath3(b, step).toString(b.allocator);
     const target_path = try ps.gen_output.getPath3(b, step).toString(b.allocator);
-
-    const proto_path_resolved = try std.Build.Cache.Directory.cwd().handle.realpathAlloc(b.allocator, proto_path);
-    defer b.allocator.free(proto_path_resolved);
+    const build_path = b.build_root.path orelse @panic("build path unknown");
 
     generateProtobuf(
         b.allocator,
-        proto_path_resolved,
+        proto_path,
         target_path,
-        ps.ignore_masks,
+        build_path,
+        b.graph.io,
     ) catch |err| {
         std.log.err("failed to generate protobuf code: {s}", .{@errorName(err)});
         return err;

@@ -2,12 +2,6 @@
 
 A zero-dependency, zero-allocation Google Protocol Buffers implementation in pure Zig (no protoc required)
 
-[![X (Twitter)](https://img.shields.io/badge/X-@batsuev__es-black?logo=x)](https://x.com/batsuev_es) [![X (Twitter)](https://img.shields.io/badge/X-@norma__core__dev-black?logo=x)](https://x.com/norma_core_dev)
-
-Part of [NormaCore](https://github.com/norma-core/norma-core/) project.
-
-**[⚡ See Performance Benchmarks](#performance)** - 2x-5.7x faster than our Go implementation
-
 ## Installation & Setup
 
 Single command setup:
@@ -47,11 +41,6 @@ pub fn build(b: *std.Build) void {
             .name = "protobuf",                  // Name for the build step
             .proto_sources = b.path("proto"),    // Directory containing .proto files
             .target = b.path("src/gen"),         // Output directory for generated Zig code
-            .ignore_masks = &[_][]const u8{      // Optional: patterns to ignore
-                "vendor/*",
-                "*/node_modules/*",
-                ".git/*",
-            },
         },
     );
 
@@ -82,83 +71,6 @@ pub fn build(b: *std.Build) void {
 - Single allocation for serialization (including complex recursive messages)
 - Zero-allocation readers with lazy parsing - parses only required complex fields
 - Tested with Zig 0.15.2
-
-## Performance
-
-### Benchmark: gremlin.zig vs gremlin_go
-
-Deep nested message benchmarks (1409 bytes, 4+ levels deep) comparing gremlin.zig against [gremlin_go](https://github.com/norma-core/norma-core/tree/main/shared/gremlin_go) across multiple platforms with 10 million iterations:
-
-**🍎 Apple M3 Max** (16 cores, 10M iterations):
-
-| Operation | gremlin_go | gremlin.zig ⚡ | Speedup |
-|-----------|------------|----------------|---------|
-| 🔨 **Marshal** | 1,749 ns/op | 891 ns/op | **2.0x** |
-| ⚡ **Unmarshal** | 253 ns/op | 112 ns/op | **2.3x** |
-| 🎯 **Lazy Read** | 269 ns/op | 112 ns/op | **2.4x** |
-| 🔍 **Deep Access** | 833 ns/op | 266 ns/op | **3.1x** |
-
-**😈 FreeBSD** - AMD Ryzen 5 7600X (12 cores, 10M iterations):
-
-| Operation | gremlin_go | gremlin.zig ⚡ | Speedup |
-|-----------|------------|----------------|---------|
-| 🔨 **Marshal** | 1,554 ns/op | 649 ns/op | **2.4x** |
-| ⚡ **Unmarshal** | 234 ns/op | 66 ns/op | **3.5x** |
-| 🎯 **Lazy Read** | 254 ns/op | 66 ns/op | **3.8x** |
-| 🔍 **Deep Access** | 776 ns/op | 180 ns/op | **4.3x** |
-
-**💻 Framework 16 with Ubuntu** - AMD Ryzen AI 9 HX 370 (24 cores, 10M iterations):
-
-| Operation | gremlin_go | gremlin.zig ⚡ | Speedup |
-|-----------|------------|----------------|---------|
-| 🔨 **Marshal** | 1,436 ns/op | 558 ns/op | **2.6x** |
-| ⚡ **Unmarshal** | 207 ns/op | 45 ns/op | **4.6x** |
-| 🎯 **Lazy Read** | 229 ns/op | 45 ns/op | **5.1x** |
-| 🔍 **Deep Access** | 692 ns/op | 156 ns/op | **4.4x** |
-
-**🥧 Raspberry Pi 5** - Gentoo Linux (ARM64, 4 cores, 10M iterations):
-
-| Operation | gremlin_go | gremlin.zig ⚡ | Speedup |
-|-----------|------------|----------------|---------|
-| 🔨 **Marshal** | 6,520 ns/op | 2,225 ns/op | **2.9x** |
-| ⚡ **Unmarshal** | 1,080 ns/op | 264 ns/op | **4.1x** |
-| 🎯 **Lazy Read** | 1,078 ns/op | 264 ns/op | **4.1x** |
-| 🔍 **Deep Access** | 3,924 ns/op | 688 ns/op | **5.7x** |
-
-**Memory Efficiency:**
-- Marshal: **1 allocation** (vs 1 allocation in gremlin_go)
-- Unmarshal: **0 allocations** (vs 9 allocations in gremlin_go)
-- Lazy Read: **0 allocations** (vs 9 allocations in gremlin_go)
-- Deep Access: **0 allocations** (vs 29 allocations in gremlin_go)
-
-*Benchmarks run with `--release=fast` with 10,000,000 iterations. Run `zig build run-benchmark -- 10000000` to reproduce.*
-
-## Ignore Patterns
-
-The `ignore_masks` option allows you to exclude directories from proto file discovery using glob patterns with `*` wildcards:
-
-```zig
-const protobuf = ProtoGenStep.create(
-    b,
-    .{
-        .name = "protobuf",
-        .proto_sources = b.path("proto"),
-        .target = b.path("src/gen"),
-        .ignore_masks = &[_][]const u8{
-            "vendor/*",           // Ignore vendor directory
-            "*/node_modules/*",   // Ignore node_modules anywhere
-            ".git/*",             // Ignore .git directory
-            "*_test/*",           // Ignore test directories
-        },
-    },
-);
-```
-
-Pattern matching:
-- `vendor/*` matches `vendor/any/path`
-- `*/vendor/*` matches `any/vendor/path`
-- `*suffix` matches anything ending with "suffix"
-- `prefix*` matches anything starting with "prefix"
 
 ## Generated code
 
